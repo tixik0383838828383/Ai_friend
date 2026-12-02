@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "aifriend",
+  "version": "${version}",
+  "name": "AI Friend",
+  "description": "Клиентский бот-друг по мотивам мода «Боря» (donila): управляет игроком с заданным ником, с характерами Боря / Игрок / Клод.",
+  "authors": ["tixik0383838828383", "Идея и механики: donila (мод «Боря»)"],
+  "license": "см. NOTICE.md",
+  "icon": "assets/aifriend/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["net.aifriend.AiFriendClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.11",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
