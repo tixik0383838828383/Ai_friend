@@ -131,7 +131,7 @@ public final class WoodTask implements Task {
         Look.at(b.p, c, 60.0f);
         Inv.equipBestTool(b, s);
         Vec3 eye = b.p.getEyePosition();
-        Direction face = Direction.getApproximateNearest(eye.x - c.x, eye.y - c.y, eye.z - c.z);
+        Direction face = Direction.getNearest(eye.x - c.x, eye.y - c.y, eye.z - c.z);
         b.mc.gameMode.continueDestroyBlock(log, face);
         b.p.swing(InteractionHand.MAIN_HAND);
     }
