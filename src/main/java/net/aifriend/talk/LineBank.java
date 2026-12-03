@@ -24,8 +24,10 @@ import net.minecraft.server.packs.resources.Resource;
 public final class LineBank {
     public record Seg(String text, int delayTicks) {}
 
-    public record Line(List<Seg> segs, Set<String> conds) {}
+    public record Line(List<Seg> segs, Set<String> conds, Set<String> vars) {}
 
+    private static final Pattern VAR = Pattern.compile("\\{(\\w+)\\}");
+    private static final Set<String> VARS = Set.of("t", "cost", "dest", "who", "region");
     private static final Pattern ITEM = Pattern.compile("^\\s*\\d+\\.\\s*(.+)$");
     private static final Pattern TAG = Pattern.compile("\\[([^\\]]*)\\]");
     private static final Pattern PAUSE = Pattern.compile("^пауза\\s+(\\d+(?:[.,]\\d+)?)$");
@@ -61,7 +63,12 @@ public final class LineBank {
     }
 
     private static Line parse(String raw) {
-        if (raw.indexOf('{') >= 0) return null; // подстановки оригинала пока не поддерживаются
+        Set<String> vars = new HashSet<>();
+        Matcher vm = VAR.matcher(raw);
+        while (vm.find()) {
+            if (!VARS.contains(vm.group(1))) return null; // подстановки оригинала пока не поддерживаются
+            vars.add(vm.group(1));
+        }
         Set<String> conds = new HashSet<>();
         Matcher m = TAG.matcher(raw);
         StringBuilder sb = new StringBuilder();
@@ -86,7 +93,7 @@ public final class LineBank {
             if (!t.isEmpty()) segs.add(new Seg(t, delay));
         }
         if (segs.isEmpty()) return null;
-        return new Line(segs, conds);
+        return new Line(segs, conds, vars);
     }
 
     public List<Line> pool(Persona persona, String key) {

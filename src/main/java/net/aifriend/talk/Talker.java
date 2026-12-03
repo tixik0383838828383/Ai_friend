@@ -30,6 +30,11 @@ public final class Talker {
     }
 
     public boolean say(Bot b, String key, boolean force, int cooldownTicks) {
+        return say(b, key, force, cooldownTicks, Map.of());
+    }
+
+    /** Реплика с подстановками {t}, {cost}, {dest}, {who}, {region}. */
+    public boolean say(Bot b, String key, boolean force, int cooldownTicks, Map<String, String> vars) {
         Persona persona = b.persona;
         long now = b.tick;
         if (!force && rnd.nextDouble() > persona.chatter()) return false;
@@ -40,7 +45,7 @@ public final class Talker {
         Set<String> flags = b.flags();
         List<LineBank.Line> ok = new ArrayList<>();
         for (LineBank.Line l : bank.pool(persona, key)) {
-            if (flags.containsAll(l.conds())) ok.add(l);
+            if (flags.containsAll(l.conds()) && vars.keySet().containsAll(l.vars())) ok.add(l);
         }
         if (ok.isEmpty()) return false;
         LineBank.Line pick = null;
@@ -59,7 +64,9 @@ public final class Talker {
         long at = now;
         for (LineBank.Seg s : pick.segs()) {
             at += s.delayTicks();
-            queue.add(new Pending(at, s.text()));
+            String txt = s.text();
+            for (Map.Entry<String, String> e : vars.entrySet()) txt = txt.replace("{" + e.getKey() + "}", e.getValue());
+            queue.add(new Pending(at, txt));
         }
         cooldowns.put(key, now + cooldownTicks);
         lastSpoke = now;

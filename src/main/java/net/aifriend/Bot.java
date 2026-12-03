@@ -13,6 +13,9 @@ import net.aifriend.control.Input;
 import net.aifriend.control.Walker;
 import net.aifriend.persona.Fear;
 import net.aifriend.persona.Persona;
+import net.aifriend.server.RegionTracker;
+import net.aifriend.server.ServerProfile;
+import net.aifriend.server.TeleportManager;
 import net.aifriend.talk.Talker;
 import net.aifriend.task.EatTask;
 import net.aifriend.task.FightTask;
@@ -49,6 +52,9 @@ public final class Bot {
     public Persona persona = Persona.BORYA;
     public final Talker talker = new Talker();
     public final Walker walker = new Walker();
+    public final RegionTracker region = new RegionTracker();
+    public final TeleportManager tp = new TeleportManager();
+    public ServerProfile profile;
     public Order order = Order.FOLLOW;
     public int woodTarget = 16;
     public long tick;
@@ -86,6 +92,9 @@ public final class Bot {
         wasRaining = wasThunder = wasNight = wasSleeping = wasOnFire = wasInWater = false;
         bed = null;
         order = Order.FOLLOW;
+        region.reset();
+        tp.reset();
+        if (profile != null) profile.flush(tick, true);
         if (mc != null) Input.releaseAll(mc);
     }
 
@@ -104,6 +113,7 @@ public final class Bot {
         this.mc = mc;
         this.p = mc.player;
         this.level = mc.level;
+        this.profile = ServerProfile.current(mc);
         Persona wanted = Config.get().persona();
         if (wanted != persona) {
             persona = wanted;
@@ -127,6 +137,13 @@ public final class Bot {
         refreshThreats();
         events();
         talker.tick(this);
+        region.tick(this);
+        tp.tick(this);
+        if (tp.freeze(this)) { // идёт отсчёт телепорта: стоять смирно
+            walker.cancel();
+            Input.apply(mc);
+            return;
+        }
         run();
         Input.apply(mc);
     }
@@ -312,6 +329,7 @@ public final class Bot {
         } else if (!want.equalsIgnoreCase(sender)) {
             return;
         }
+        if (Orders.handle(this, sender, text)) return;
         String t = text.toLowerCase(Locale.ROOT);
         if (t.contains("стой") || t.contains("жди") || t.contains("stay") || t.contains("wait")) {
             order = Order.STAY;

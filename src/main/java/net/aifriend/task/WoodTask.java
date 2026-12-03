@@ -28,6 +28,11 @@ public final class WoodTask implements Task {
     @Override
     public double score(Bot b) {
         if (b.order != Order.WOOD) return 0;
+        if (!b.region.canModify()) { // чужой регион: ничего не ломаем
+            b.order = Order.FOLLOW;
+            b.talker.say(b, "region_refuse", true, 1200);
+            return 0;
+        }
         if (b.wantsCover() && !b.level.canSeeSky(b.p.blockPosition())) return 0;
         return 30;
     }
@@ -80,6 +85,7 @@ public final class WoodTask implements Task {
                     BlockPos q = c.offset(dx, dy, dz);
                     if (!b.level.hasChunkAt(q)) continue;
                     if (!b.level.getBlockState(q).is(BlockTags.LOGS)) continue;
+                    if (b.region.isProtectedBlock(b, q)) continue;
                     Long until = bad.get(q.asLong());
                     if (until != null && b.tick < until) continue;
                     double d = q.distSqr(c);
@@ -122,7 +128,7 @@ public final class WoodTask implements Task {
             set(b, Phase.COLLECT);
             return;
         }
-        if (b.tick - phaseStart > 200) {
+        if (b.tick - phaseStart > 200 || b.region.ticksSinceDenied(b) < 40) {
             bad.put(log.asLong(), b.tick + 3000);
             set(b, Phase.FIND);
             return;

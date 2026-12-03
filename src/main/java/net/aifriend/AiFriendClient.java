@@ -3,6 +3,7 @@ package net.aifriend;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.aifriend.server.ServerEvents;
 import net.aifriend.ui.SettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -38,7 +39,10 @@ public final class AiFriendClient implements ClientModInitializer {
             }
         });
 
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> Commands.register(dispatcher));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            Commands.register(dispatcher);
+            ServerCommands.register(dispatcher);
+        });
 
         ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) -> {
             if (sender != null) Bot.INSTANCE.onChat(sender.getName(), strip(message.getString(), sender.getName()));
@@ -46,6 +50,7 @@ public final class AiFriendClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (overlay) return;
             String s = message.getString();
+            ServerEvents.onMessage(s, false); // экшн-бар и титры ловит GuiMixin
             Matcher m = ANGLE.matcher(s);
             if (!m.matches()) m = COLON.matcher(s);
             if (m.matches()) Bot.INSTANCE.onChat(m.group(1), m.group(2));

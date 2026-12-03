@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "net.aifriend.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GuiMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
