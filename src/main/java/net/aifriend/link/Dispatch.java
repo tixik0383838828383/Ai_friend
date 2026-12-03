@@ -6,6 +6,7 @@ import net.aifriend.Bot;
 import net.aifriend.Config;
 import net.aifriend.Order;
 import net.aifriend.server.TeleportManager.Dest;
+import net.aifriend.task.MineKind;
 
 /** Выполняет приказы из окна управления (в главном потоке игры) и собирает статус. */
 public final class Dispatch {
@@ -23,11 +24,19 @@ public final class Dispatch {
         String arg = req.has("arg") ? req.get("arg").getAsString() : "";
         String reply = null;
         switch (cmd) {
-            case "follow" -> b.order = Order.FOLLOW;
-            case "stay" -> b.order = Order.STAY;
+            case "follow" -> b.setOrder(Order.FOLLOW);
+            case "stay" -> b.setOrder(Order.STAY);
             case "wood" -> {
                 b.woodTarget = parseInt(arg, 16);
-                b.order = Order.WOOD;
+                b.setOrder(Order.WOOD);
+            }
+            case "tools" -> b.setOrder(Order.TOOLS);
+            case "smelt" -> b.setOrder(Order.SMELT);
+            case "build" -> b.setOrder(Order.BUILD);
+            case "mine" -> {
+                b.mineKind = MineKind.parse(arg.toLowerCase());
+                b.mineCount = b.mineKind == MineKind.STONE ? 32 : 8;
+                b.setOrder(Order.MINE);
             }
             case "say" -> b.command(owner(b), arg);
             case "tp" -> {

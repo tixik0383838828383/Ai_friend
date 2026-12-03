@@ -66,22 +66,22 @@ public final class Commands {
                             return 1;
                         })))
                 .then(ClientCommandManager.literal("follow").executes(c -> {
-                    Bot.INSTANCE.order = Order.FOLLOW;
+                    Bot.INSTANCE.setOrder(Order.FOLLOW);
                     return 1;
                 }))
                 .then(ClientCommandManager.literal("stay").executes(c -> {
-                    Bot.INSTANCE.order = Order.STAY;
+                    Bot.INSTANCE.setOrder(Order.STAY);
                     return 1;
                 }))
                 .then(ClientCommandManager.literal("wood")
                         .executes(c -> {
                             Bot.INSTANCE.woodTarget = 16;
-                            Bot.INSTANCE.order = Order.WOOD;
+                            Bot.INSTANCE.setOrder(Order.WOOD);
                             return 1;
                         })
                         .then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 256)).executes(c -> {
                             Bot.INSTANCE.woodTarget = IntegerArgumentType.getInteger(c, "count");
-                            Bot.INSTANCE.order = Order.WOOD;
+                            Bot.INSTANCE.setOrder(Order.WOOD);
                             return 1;
                         })))
                 .then(ClientCommandManager.literal("status").executes(c -> {

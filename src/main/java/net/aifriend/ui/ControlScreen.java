@@ -85,6 +85,15 @@ public final class ControlScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Оплатить: да"), b -> send("pay", "yes")).bounds(x, y + 208, 54, 20).build());
         addRenderableWidget(Button.builder(Component.literal("нет"), b -> send("pay", "no")).bounds(x + 58, y + 208, 52, 20).build());
 
+        int x2 = 125;
+        addRenderableWidget(Button.builder(Component.literal("Инструменты"), b -> send("tools", "")).bounds(x2, y, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Камень"), b -> send("mine", "камень")).bounds(x2, y + 24, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Уголь"), b -> send("mine", "уголь")).bounds(x2, y + 48, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Железо"), b -> send("mine", "железо")).bounds(x2, y + 72, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Алмазы"), b -> send("mine", "алмазы")).bounds(x2, y + 96, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Переплавить"), b -> send("smelt", "")).bounds(x2, y + 128, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Построить хижину"), b -> send("build", "")).bounds(x2, y + 152, w, 20).build());
+
         chatBox = new EditBox(this.font, 130, this.height - 50, this.width - 200, 20, Component.literal("Сказать боту"));
         chatBox.setMaxLength(100);
         addRenderableWidget(chatBox);
@@ -115,7 +124,7 @@ public final class ControlScreen extends Screen {
         super.render(g, mouseX, mouseY, delta);
         g.drawString(this.font, this.title, 10, 10, 0xFFFFFF);
         JsonObject o = status;
-        int x = 135;
+        int x = 250;
         int y = 30;
         int dy = 12;
         if (o.has("error")) {

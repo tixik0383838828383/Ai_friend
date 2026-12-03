@@ -29,7 +29,7 @@ public final class WoodTask implements Task {
     public double score(Bot b) {
         if (b.order != Order.WOOD) return 0;
         if (!b.region.canModify()) { // чужой регион: ничего не ломаем
-            b.order = Order.FOLLOW;
+            b.finishOrder();
             b.talker.say(b, "region_refuse", true, 1200);
             return 0;
         }
@@ -51,7 +51,7 @@ public final class WoodTask implements Task {
     }
 
     private void finish(Bot b, String line) {
-        b.order = Order.FOLLOW;
+        b.finishOrder();
         b.talker.say(b, line, true);
     }
 

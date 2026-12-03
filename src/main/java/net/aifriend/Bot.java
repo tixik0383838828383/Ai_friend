@@ -1,6 +1,8 @@
 package net.aifriend;
 
+import java.util.ArrayDeque;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -18,14 +20,19 @@ import net.aifriend.server.RegionTracker;
 import net.aifriend.server.ServerProfile;
 import net.aifriend.server.TeleportManager;
 import net.aifriend.talk.Talker;
+import net.aifriend.task.BuildTask;
 import net.aifriend.task.EatTask;
 import net.aifriend.task.FightTask;
 import net.aifriend.task.FleeTask;
 import net.aifriend.task.FollowTask;
 import net.aifriend.task.Inv;
+import net.aifriend.task.MineKind;
+import net.aifriend.task.MineTask;
 import net.aifriend.task.ShelterTask;
 import net.aifriend.task.SleepTask;
+import net.aifriend.task.SmeltTask;
 import net.aifriend.task.Task;
+import net.aifriend.task.ToolsTask;
 import net.aifriend.task.WoodTask;
 import net.aifriend.ui.SettingsScreen;
 import net.minecraft.client.Minecraft;
@@ -58,6 +65,11 @@ public final class Bot {
     public ServerProfile profile;
     public Order order = Order.FOLLOW;
     public int woodTarget = 16;
+    public MineKind mineKind = MineKind.STONE;
+    public int mineCount = 16;
+    public final Deque<Order> resume = new ArrayDeque<>();
+    public boolean toolsTried;
+    public boolean gatherTried;
     public long tick;
     public List<LivingEntity> enemies = List.of();
     public Creeper creeper;
@@ -65,7 +77,8 @@ public final class Bot {
 
     private final List<Task> tasks = List.of(
             new FleeTask(), new FightTask(), new EatTask(), new SleepTask(),
-            new ShelterTask(), new WoodTask(), new FollowTask());
+            new ShelterTask(), new WoodTask(), new MineTask(), new ToolsTask(), new SmeltTask(), new BuildTask(),
+            new FollowTask());
     private Task current;
 
     private boolean wasRaining, wasThunder, wasNight, wasSleeping, wasOnFire, wasInWater, met, asked;
@@ -74,6 +87,25 @@ public final class Bot {
     private final Map<Long, Long> badBeds = new HashMap<>();
 
     private Bot() {}
+
+    /** Новый приказ владельца: сбрасывает цепочку «сначала это, потом то». */
+    public void setOrder(Order o) {
+        order = o;
+        resume.clear();
+        toolsTried = false;
+        gatherTried = false;
+    }
+
+    /** Поставить приказ now, а после него — then (например, сначала инструменты, потом добыча). */
+    public void chain(Order now, Order then) {
+        resume.push(then);
+        order = now;
+    }
+
+    /** Приказ выполнен: вернуться к отложенному или идти за владельцем. */
+    public void finishOrder() {
+        order = resume.isEmpty() ? Order.FOLLOW : resume.pop();
+    }
 
     // ---------- условия запуска ----------
 
@@ -340,15 +372,33 @@ public final class Bot {
         if (Orders.handle(this, sender, text)) return;
         String t = text.toLowerCase(Locale.ROOT);
         if (t.contains("стой") || t.contains("жди") || t.contains("stay") || t.contains("wait")) {
-            order = Order.STAY;
+            setOrder(Order.STAY);
         } else if (t.contains("дерев") || t.contains("дров") || t.contains("wood") || t.contains("logs")) {
             Matcher m = NUMBER.matcher(t);
             woodTarget = m.find() ? Math.max(1, Integer.parseInt(m.group(1))) : 16;
-            order = Order.WOOD;
+            setOrder(Order.WOOD);
+        } else if (hasAny(t, "копа", "шахт", "камен", "руд", "уголь", "желез", "алмаз", "золот", "медь", "mine", "dig", "stone", "coal", "iron", "diamond")) {
+            Matcher m = NUMBER.matcher(t);
+            mineKind = MineKind.parse(t);
+            mineCount = m.find() ? Math.max(1, Integer.parseInt(m.group(1))) : (mineKind == MineKind.STONE ? 32 : 8);
+            setOrder(Order.MINE);
+        } else if (hasAny(t, "инструмент", "кирк", "топор", "tools", "pickaxe")) {
+            setOrder(Order.TOOLS);
+        } else if (hasAny(t, "переплав", "печк", "smelt", "furnace")) {
+            setOrder(Order.SMELT);
+        } else if (hasAny(t, "постро", "build", "хижин", "hut")) {
+            setOrder(Order.BUILD);
         } else if (t.contains("за мной") || t.contains("иди сюда") || t.contains("follow") || t.contains("come")) {
-            order = Order.FOLLOW;
+            setOrder(Order.FOLLOW);
             talker.say(this, "follow_me", true);
         }
+    }
+
+    private static boolean hasAny(String t, String... words) {
+        for (String w : words) {
+            if (t.contains(w)) return true;
+        }
+        return false;
     }
 
     /** Что бот сейчас делает — для окна управления. */
@@ -361,6 +411,10 @@ public final class Bot {
             case "SleepTask" -> "спит";
             case "ShelterTask" -> "прячется от непогоды";
             case "WoodTask" -> "рубит дерево";
+            case "MineTask" -> "копает: " + mineKind.title;
+            case "ToolsTask" -> "делает инструменты";
+            case "SmeltTask" -> "плавит руду";
+            case "BuildTask" -> "строит хижину";
             case "FollowTask" -> "идёт за владельцем";
             default -> current.getClass().getSimpleName();
         };

@@ -8,10 +8,18 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TieredItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.TntBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Работа с инвентарём: еда, оружие, инструменты. Предметы перекладываются в выбранную ячейку хотбара. */
@@ -103,5 +111,41 @@ public final class Inv {
             }
         }
         if (best >= 0) select(b, best);
+    }
+
+    /** Годится ли предмет как строительный блок: чем меньше число, тем охотнее используем; -1 — не годится. */
+    public static int buildRank(ItemStack s) {
+        if (s.isEmpty() || !(s.getItem() instanceof BlockItem bi)) return -1;
+        Block bl = bi.getBlock();
+        if (bl instanceof FallingBlock || bl instanceof EntityBlock || bl instanceof TntBlock || bl == Blocks.CRAFTING_TABLE) return -1;
+        if (!bl.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) return -1;
+        if (s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE)) return 0;
+        if (s.is(ItemTags.PLANKS)) return 1;
+        if (s.is(Items.DIRT)) return 2;
+        if (s.is(Items.STONE)) return 3;
+        if (s.is(ItemTags.LOGS)) return 6;
+        return 4;
+    }
+
+    public static int buildSlot(Bot b) {
+        int best = -1;
+        int bestRank = Integer.MAX_VALUE;
+        for (int i = 0; i < 36; i++) {
+            int r = buildRank(b.p.getInventory().getItem(i));
+            if (r >= 0 && r < bestRank) {
+                bestRank = r;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    public static int buildCount(Bot b) {
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack s = b.p.getInventory().getItem(i);
+            if (buildRank(s) >= 0) n += s.getCount();
+        }
+        return n;
     }
 }
