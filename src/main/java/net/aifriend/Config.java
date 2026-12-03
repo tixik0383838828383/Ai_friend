@@ -24,6 +24,9 @@ public final class Config {
     public boolean enabled = true;
     /** Писать реплики в настоящий чат сервера (иначе только у себя на экране). */
     public boolean speakInChat = false;
+    /** Порт и ключ локального канала: основное окно -> окно бота (только 127.0.0.1). */
+    public int linkPort = 25599;
+    public String linkToken = "";
 
     private static Config instance = new Config();
 
@@ -42,7 +45,11 @@ public final class Config {
                     Config c = GSON.fromJson(r, Config.class);
                     if (c != null) instance = c;
                 }
-            } else {
+            }
+            if (instance.linkToken == null || instance.linkToken.isBlank()) {
+                instance.linkToken = java.util.UUID.randomUUID().toString().replace("-", "");
+                save();
+            } else if (!Files.exists(FILE)) {
                 save();
             }
         } catch (Exception e) {

@@ -23,6 +23,8 @@ public final class Talker {
     private final Deque<String> recent = new ArrayDeque<>();
     private final List<Pending> queue = new ArrayList<>();
     private long lastSpoke = -1000;
+    /** Последние реплики — показываются в окне управления. */
+    public final Deque<String> history = new ArrayDeque<>();
 
     /** Сказать реплику по ключу события. force=true — игнорировать болтливость характера. */
     public boolean say(Bot b, String key, boolean force) {
@@ -84,6 +86,8 @@ public final class Talker {
     }
 
     private void output(Bot b, String text) {
+        history.addLast(text);
+        while (history.size() > 8) history.removeFirst();
         if (Config.get().speakInChat && !text.startsWith("/")) {
             b.p.connection.sendChat(text);
         } else {

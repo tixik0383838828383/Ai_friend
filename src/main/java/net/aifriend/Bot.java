@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.aifriend.control.Input;
+import net.aifriend.link.LinkServer;
 import net.aifriend.control.Walker;
 import net.aifriend.persona.Fear;
 import net.aifriend.persona.Persona;
@@ -121,6 +122,7 @@ public final class Bot {
         }
         if (!active) {
             active = true;
+            LinkServer.ensureStarted();
             AiFriendClient.LOG.info("AI Friend активен: {} ({})", mc.getUser().getName(), persona.id());
         }
         tick++;
@@ -329,6 +331,12 @@ public final class Bot {
         } else if (!want.equalsIgnoreCase(sender)) {
             return;
         }
+        command(sender, text);
+    }
+
+    /** Приказ владельца словами (из чата или из окна управления). */
+    public void command(String sender, String text) {
+        if (!active || p == null || level == null) return;
         if (Orders.handle(this, sender, text)) return;
         String t = text.toLowerCase(Locale.ROOT);
         if (t.contains("стой") || t.contains("жди") || t.contains("stay") || t.contains("wait")) {
@@ -341,5 +349,20 @@ public final class Bot {
             order = Order.FOLLOW;
             talker.say(this, "follow_me", true);
         }
+    }
+
+    /** Что бот сейчас делает — для окна управления. */
+    public String taskName() {
+        if (current == null) return "стоит";
+        return switch (current.getClass().getSimpleName()) {
+            case "FleeTask" -> "убегает";
+            case "FightTask" -> "дерётся";
+            case "EatTask" -> "ест";
+            case "SleepTask" -> "спит";
+            case "ShelterTask" -> "прячется от непогоды";
+            case "WoodTask" -> "рубит дерево";
+            case "FollowTask" -> "идёт за владельцем";
+            default -> current.getClass().getSimpleName();
+        };
     }
 }

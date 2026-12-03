@@ -34,6 +34,10 @@ public final class TeleportManager {
         }
     }
 
+    private static final java.util.regex.Pattern STRONG_COOLDOWN = java.util.regex.Pattern.compile(
+            "(cooldown|кулдаун|повторите|try again|you must wait|next teleport|следующ\\w+\\s+телепорт|до\\s+следующего|осталось)",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+
     private State state = State.IDLE;
     private Dest dest;
     private long sentTick;
@@ -169,7 +173,9 @@ public final class TeleportManager {
         if (state == State.IDLE || state == State.PRE_BALANCE || state == State.POST_BALANCE) return;
 
         boolean countdown = false;
+        boolean strongCooldown = STRONG_COOLDOWN.matcher(text).find(); // «повторите через 30 секунд» — это кулдаун, а не отсчёт
         for (Patterns.Hit h : hits) {
+            if (strongCooldown && (h.kind() == Kind.COUNTDOWN || h.kind() == Kind.DONT_MOVE)) continue;
             switch (h.kind()) {
                 case COUNTDOWN -> {
                     countdown = true;

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.aifriend.server.ServerEvents;
+import net.aifriend.ui.ControlScreen;
 import net.aifriend.ui.SettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -24,6 +25,7 @@ public final class AiFriendClient implements ClientModInitializer {
     private static final Pattern COLON = Pattern.compile("^\\[?([A-Za-z0-9_]{3,16})\\]?\\s*[:»>]\\s*(.*)$");
 
     private static KeyMapping settingsKey;
+    private static KeyMapping controlKey;
 
     @Override
     public void onInitializeClient() {
@@ -32,10 +34,16 @@ public final class AiFriendClient implements ClientModInitializer {
         settingsKey = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping("key.aifriend.settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.aifriend"));
 
+        controlKey = KeyBindingHelper.registerKeyBinding(
+                new KeyMapping("key.aifriend.control", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "key.categories.aifriend"));
+
         ClientTickEvents.START_CLIENT_TICK.register(mc -> Bot.INSTANCE.tick(mc));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (settingsKey.consumeClick()) {
                 mc.setScreen(new SettingsScreen(mc.screen));
+            }
+            while (controlKey.consumeClick()) {
+                mc.setScreen(new ControlScreen(mc.screen));
             }
         });
 
