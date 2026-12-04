@@ -56,6 +56,7 @@ public final class ServerProfile {
         m.put("balance", "bal");
         m.put("warps", "warps");
         m.put("homes", "homes");
+        m.put("msg", "msg");
         return m;
     }
 

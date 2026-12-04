@@ -88,7 +88,17 @@ public final class Talker {
     private void output(Bot b, String text) {
         history.addLast(text);
         while (history.size() > 8) history.removeFirst();
-        if (Config.get().speakInChat && !text.startsWith("/")) {
+        String mode = Config.get().speakMode == null ? "local" : Config.get().speakMode;
+        String boss = Config.get().ownerName;
+        if (mode.equals("whisper") && !text.startsWith("/")) {
+            if (boss.isBlank()) {
+                net.minecraft.client.player.AbstractClientPlayer o = b.owner();
+                if (o != null) boss = o.getName().getString();
+            }
+            String cmd = b.profile.cmds.getOrDefault("msg", "msg");
+            if (!boss.isBlank()) b.p.connection.sendCommand(cmd + " " + boss + " " + text);
+            else b.mc.gui.getChat().addMessage(Component.literal("<" + b.mc.getUser().getName() + "> " + text));
+        } else if (mode.equals("chat") && !text.startsWith("/")) {
             b.p.connection.sendChat(text);
         } else {
             b.mc.gui.getChat().addMessage(Component.literal("<" + b.mc.getUser().getName() + "> " + text));

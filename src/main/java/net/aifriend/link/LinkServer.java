@@ -27,12 +27,21 @@ public final class LinkServer {
     public static synchronized void ensureStarted() {
         if (socket != null && !socket.isClosed()) return;
         try {
-            ServerSocket s = new ServerSocket(Config.get().linkPort, 4, InetAddress.getByName("127.0.0.1"));
+            ServerSocket s = null;
+            for (int port = Config.get().linkPort; port < Config.get().linkPort + 12 && s == null; port++) {
+                try {
+                    s = new ServerSocket(port, 4, InetAddress.getByName("127.0.0.1"));
+                } catch (java.io.IOException busy) {
+                    // порт занят другим клиентом — пробуем следующий
+                }
+            }
+            if (s == null) throw new java.io.IOException("нет свободного порта");
             socket = s;
+            LinkRegistry.publish(s.getLocalPort(), Minecraft.getInstance().getUser().getName());
             Thread t = new Thread(() -> accept(s), "aifriend-link");
             t.setDaemon(true);
             t.start();
-            AiFriendClient.LOG.info("Канал управления: 127.0.0.1:{}", Config.get().linkPort);
+            AiFriendClient.LOG.info("Канал управления: 127.0.0.1:{}", s.getLocalPort());
         } catch (Exception e) {
             AiFriendClient.LOG.warn("Канал управления не запущен: {}", e.toString());
         }
@@ -59,8 +68,8 @@ public final class LinkServer {
             String line = r.readLine();
             if (line == null || !line.startsWith("{")) return;
             JsonObject req = JsonParser.parseString(line).getAsJsonObject();
-            String token = Config.get().linkToken;
-            if (token == null || token.isBlank() || !req.has("token") || !token.equals(req.get("token").getAsString())) {
+            String token = LinkRegistry.TOKEN;
+            if ( !req.has("token") || !token.equals(req.get("token").getAsString())) {
                 w.println("{\"error\":\"bad token\"}");
                 return;
             }

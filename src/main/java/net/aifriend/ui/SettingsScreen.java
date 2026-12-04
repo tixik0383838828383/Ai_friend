@@ -18,7 +18,13 @@ public final class SettingsScreen extends Screen {
     private Button chatButton;
     private Persona persona;
     private boolean enabled;
-    private boolean speak;
+    private String speakMode;
+    private String role;
+    private boolean scaffold;
+    private boolean tunnel;
+    private Button roleButton;
+    private Button scaffoldButton;
+    private Button tunnelButton;
 
     public SettingsScreen(Screen parent) {
         super(Component.literal("AI Friend"));
@@ -30,7 +36,10 @@ public final class SettingsScreen extends Screen {
         Config c = Config.get();
         persona = c.persona();
         enabled = c.enabled;
-        speak = c.speakInChat;
+        speakMode = c.speakMode == null ? "local" : c.speakMode;
+        role = c.role == null ? "auto" : c.role;
+        scaffold = c.scaffold;
+        tunnel = c.tunnel;
         int cx = this.width / 2;
 
         nameBox = new EditBox(this.font, cx - 100, 40, 150, 20, Component.literal("Ник"));
@@ -58,13 +67,38 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(enabledButton);
 
         chatButton = Button.builder(chatText(), b -> {
-            speak = !speak;
+            speakMode = switch (speakMode) {
+                case "local" -> "chat";
+                case "chat" -> "whisper";
+                default -> "local";
+            };
             b.setMessage(chatText());
         }).bounds(cx - 100, 160, 200, 20).build();
         addRenderableWidget(chatButton);
 
+        roleButton = Button.builder(roleText(), b -> {
+            role = switch (role) {
+                case "auto" -> "bot";
+                case "bot" -> "owner";
+                default -> "auto";
+            };
+            b.setMessage(roleText());
+        }).bounds(cx - 100, 185, 200, 20).build();
+        addRenderableWidget(roleButton);
+
+        scaffoldButton = Button.builder(Component.literal("Мосты/столбы: " + (scaffold ? "да" : "нет")), b -> {
+            scaffold = !scaffold;
+            b.setMessage(Component.literal("Мосты/столбы: " + (scaffold ? "да" : "нет")));
+        }).bounds(cx - 100, 210, 98, 20).build();
+        addRenderableWidget(scaffoldButton);
+        tunnelButton = Button.builder(Component.literal("Туннели: " + (tunnel ? "да" : "нет")), b -> {
+            tunnel = !tunnel;
+            b.setMessage(Component.literal("Туннели: " + (tunnel ? "да" : "нет")));
+        }).bounds(cx + 2, 210, 98, 20).build();
+        addRenderableWidget(tunnelButton);
+
         addRenderableWidget(Button.builder(Component.literal("Готово"), b -> onClose())
-                .bounds(cx - 100, 195, 200, 20).build());
+                .bounds(cx - 100, 235, 200, 20).build());
     }
 
     private Component charText() {
@@ -76,7 +110,19 @@ public final class SettingsScreen extends Screen {
     }
 
     private Component chatText() {
-        return Component.literal("Реплики: " + (speak ? "в чат сервера" : "только у меня на экране"));
+        return Component.literal("Реплики: " + switch (speakMode) {
+            case "chat" -> "в общий чат";
+            case "whisper" -> "шёпотом хозяину (/msg)";
+            default -> "только у меня на экране";
+        });
+    }
+
+    private Component roleText() {
+        return Component.literal("Это окно: " + switch (role) {
+            case "bot" -> "бот (всегда)";
+            case "owner" -> "я сам (бот выключен)";
+            default -> "авто (бот, если ник = ник из настроек)";
+        });
     }
 
     @Override
@@ -95,7 +141,11 @@ public final class SettingsScreen extends Screen {
         c.ownerName = ownerBox.getValue().trim();
         c.character = persona.id();
         c.enabled = enabled;
-        c.speakInChat = speak;
+        c.speakMode = speakMode;
+        c.speakInChat = !speakMode.equals("local");
+        c.role = role;
+        c.scaffold = scaffold;
+        c.tunnel = tunnel;
         Config.save();
         this.minecraft.setScreen(parent);
     }

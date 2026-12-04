@@ -31,7 +31,14 @@ public final class ServerCommands {
     }
 
     private static int tp(CommandContext<FabricClientCommandSource> c, String type, String arg) {
-        if (!ready(c)) return 0;
+        if (!Bot.INSTANCE.active) { // бот в другом окне — пересылаем ему
+            com.google.gson.JsonObject o = net.aifriend.link.LinkClient.cmd("tp", arg);
+            o.addProperty("type", type);
+            net.aifriend.link.LinkClient.send(o).thenAccept(r -> net.minecraft.client.Minecraft.getInstance().execute(() ->
+                    say(c, r.has("error") ? r.get("error").getAsString()
+                            : r.has("reply") && !r.get("reply").isJsonNull() ? r.get("reply").getAsString() : "отправлено боту: " + type + " " + arg)));
+            return 1;
+        }
         String why = Bot.INSTANCE.tp.request(Bot.INSTANCE, new Dest(type, arg));
         say(c, why == null ? "Телепорт: " + type + " " + arg : why);
         return 1;

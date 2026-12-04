@@ -131,7 +131,31 @@ public final class Bot {
         Config c = Config.get();
         if (!c.enabled || c.playerName.isBlank()) return false;
         if (mc.player == null || mc.level == null || mc.gameMode == null) return false;
-        return mc.getUser().getName().equals(c.playerName); // точное совпадение ника
+        return switch (c.role == null ? "auto" : c.role) {
+            case "owner" -> false; // этот клиент — человек, бот не включается
+            case "bot" -> true;
+            default -> mc.getUser().getName().equals(c.playerName); // точное совпадение ника
+        };
+    }
+
+    /** Человек нажал клавиши движения: бот отдаёт управление на несколько секунд. */
+    private boolean humanTouching(Minecraft mc) {
+        if (mc.screen != null || !mc.isWindowActive()) return false;
+        long w = mc.getWindow().getWindow();
+        net.minecraft.client.Options o = mc.options;
+        for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump}) {
+            com.mojang.blaze3d.platform.InputConstants.Key key = net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(k);
+            if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM
+                    && com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, key.getValue())) return true;
+        }
+        return false;
+    }
+
+    public boolean paused;
+    private long yieldUntil;
+
+    public boolean yielding() {
+        return paused || tick < yieldUntil;
     }
 
     public void reset() {
@@ -185,6 +209,19 @@ public final class Bot {
         }
         if (p.isSpectator()) return;
 
+        if (humanTouching(mc)) {
+            yieldUntil = tick + 100;
+            if (current != null) current.stop(this);
+            current = null;
+            walker.cancel();
+        }
+        if (yielding()) { // пауза или человек за рулём: клавиши не трогаем
+            if (paused) {
+                Input.releaseAll(mc);
+                walker.cancel();
+            }
+            return;
+        }
         Input.clear();
         refreshThreats();
         events();

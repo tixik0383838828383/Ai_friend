@@ -29,6 +29,9 @@ public final class RegionTracker {
     private long probeTick = -10000;
     private long lastMark = -100;
     private Relation lastAnnounced = Relation.NONE;
+    private BlockPos confirmPos = BlockPos.ZERO; // где последний раз подтверждён регион (сообщение, отказ, проба)
+    private static final long CELL_TTL_MS = 20 * 60 * 1000L;
+    private static final int LEAVE_DIST = 24;
 
     public Relation relation() {
         return current;
@@ -60,7 +63,7 @@ public final class RegionTracker {
     private void mark(Bot b, BlockPos pos, Relation r, String regionName) {
         String k = cellKey(b, pos);
         if (r == Relation.NONE) b.profile.cells.remove(k);
-        else b.profile.cells.put(k, r.name() + "|" + regionName);
+        else b.profile.cells.put(k, r.name() + "|" + regionName + "|" + System.currentTimeMillis());
         b.profile.touch();
     }
 
@@ -68,7 +71,15 @@ public final class RegionTracker {
         String v = b.profile.cells.get(cellKey(b, pos));
         if (v == null) return Relation.NONE;
         try {
-            return Relation.valueOf(v.split("\\|", 2)[0]);
+            String[] parts = v.split("\\|", 3);
+            if (parts.length >= 3) {
+                long at = Long.parseLong(parts[2]);
+                if (System.currentTimeMillis() - at > CELL_TTL_MS) { // устарело — забываем
+                    b.profile.cells.remove(cellKey(b, pos));
+                    return Relation.NONE;
+                }
+            }
+            return Relation.valueOf(parts[0]);
         } catch (IllegalArgumentException e) {
             return Relation.NONE;
         }
@@ -145,6 +156,7 @@ public final class RegionTracker {
                 case REGION_LEAVE -> {
                     set(b, Relation.NONE, "");
                     mark(b, pos, Relation.NONE, "");
+                    forgetAround(b, pos, 1);
                 }
                 case PROTECTED -> {
                     if (entered) break; // «вы вошли в приват игрока X» — это не отказ
@@ -184,6 +196,7 @@ public final class RegionTracker {
     private void set(Bot b, Relation r, String region) {
         current = r;
         name = region;
+        confirmPos = b.p.blockPosition();
         if (r != Relation.NONE && r != Relation.UNKNOWN) mark(b, b.p.blockPosition(), r, region);
         if (r != lastAnnounced) {
             lastAnnounced = r;
@@ -200,15 +213,24 @@ public final class RegionTracker {
     // ---------- тик ----------
 
     public void tick(Bot b) {
-        // по ходу пути пополняем карту: пока мы внутри региона, ячейки под ногами тоже его
+        BlockPos here = b.p.blockPosition();
+        boolean inRegion = current == Relation.FOREIGN || current == Relation.OWN || current == Relation.OWNER;
+        // ушли далеко от места, где регион был подтверждён, и новых сообщений нет — считаем, что вышли
+        if (inRegion && b.tick - deniedTick > 400 && here.distSqr(confirmPos) > LEAVE_DIST * LEAVE_DIST) {
+            forgetAround(b, here, 1);
+            current = Relation.NONE;
+            name = "";
+            lastAnnounced = Relation.NONE;
+            inRegion = false;
+        }
         if (b.tick - lastMark >= 20) {
             lastMark = b.tick;
-            if (current == Relation.FOREIGN || current == Relation.OWN || current == Relation.OWNER) {
-                mark(b, b.p.blockPosition(), current, name);
-            } else if (current == Relation.NONE && recalled(b, b.p.blockPosition()) == Relation.FOREIGN) {
-                // вернулись в известную чужую ячейку без сообщения
-                current = Relation.FOREIGN;
+            if (inRegion) {
+                mark(b, here, current, name);
+            } else if (current == Relation.NONE && recalled(b, here) == Relation.FOREIGN) {
+                current = Relation.FOREIGN; // вернулись в известную чужую ячейку без сообщения
                 name = "известная территория";
+                confirmPos = here;
             }
         }
         // регион есть, а чей — не знаем: спрашиваем сервер, если пользователь настроил команду
@@ -216,7 +238,32 @@ public final class RegionTracker {
             probeTick = b.tick;
             b.p.connection.sendCommand(b.profile.regionProbe.get(0));
         }
+        // периодически перепроверяем чужой регион пробой, чтобы не застрять в устаревшем выводе
+        if (current == Relation.FOREIGN && !b.profile.regionProbe.isEmpty() && b.tick - probeTick > 1200) {
+            probeTick = b.tick;
+            b.p.connection.sendCommand(b.profile.regionProbe.get(0));
+        }
         b.profile.flush(b.tick, false);
+    }
+
+    /** Забыть отметки в ячейках вокруг точки (radius — в ячейках 8x8). */
+    private void forgetAround(Bot b, BlockPos pos, int radius) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                b.profile.cells.remove(cellKey(b, pos.offset(dx * 8, 0, dz * 8)));
+            }
+        }
+        b.profile.touch();
+    }
+
+    /** Кнопка/команда «забудь регионы»: стереть всю память о границах на этом сервере. */
+    public void forgetAll(Bot b) {
+        b.profile.cells.clear();
+        b.profile.touch();
+        current = Relation.NONE;
+        name = "";
+        lastAnnounced = Relation.NONE;
+        deniedTick = -10000;
     }
 
     public void reset() {

@@ -28,8 +28,7 @@ public final class BuildTask implements Task {
     public double score(Bot b) {
         if (b.order != Order.BUILD) return 0;
         if (!b.region.canModify()) {
-            b.finishOrder();
-            b.talker.say(b, "region_refuse", true, 1200);
+            b.talker.say(b, "region_refuse", true, 1200); // приказ не снимаем: выйдем из региона и продолжим
             return 0;
         }
         return 26;

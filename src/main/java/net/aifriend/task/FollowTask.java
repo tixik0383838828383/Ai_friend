@@ -12,7 +12,8 @@ public final class FollowTask implements Task {
 
     @Override
     public double score(Bot b) {
-        if (b.order != Order.FOLLOW) return 0;
+        if (b.order == Order.STAY) return 0;
+        if (b.order != Order.FOLLOW && b.region.canModify()) return 0; // другие приказы делают свои задачи
         if (b.wantsCover() && !b.level.canSeeSky(b.p.blockPosition())) return 0; // пересиживает непогоду под крышей
         return b.owner() != null ? 10 : 0;
     }

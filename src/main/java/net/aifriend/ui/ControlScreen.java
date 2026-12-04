@@ -25,6 +25,15 @@ public final class ControlScreen extends Screen {
     private int warpIdx;
     private int homeIdx;
     private String lastReply = "";
+    private EditBox nameBox;
+    private static final String[] CHARS = {"borya", "player", "claude"};
+    private static final String[] SPEAK = {"local", "chat", "whisper"};
+    private static final String[] ROLES = {"auto", "bot", "owner"};
+
+    private static String next(String[] arr, String cur) {
+        for (int i = 0; i < arr.length; i++) if (arr[i].equals(cur)) return arr[(i + 1) % arr.length];
+        return arr[0];
+    }
 
     public ControlScreen(Screen parent) {
         super(Component.literal("AI Friend — управление"));
@@ -104,7 +113,34 @@ public final class ControlScreen extends Screen {
             }
         }).bounds(this.width - 65, this.height - 50, 55, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> onClose()).bounds(this.width - 65, 5, 55, 20).build());
+        // ---- свои дома/варпы ----
+        int by = this.height - 100;
+        nameBox = new EditBox(this.font, 10, by, 110, 20, Component.literal("имя дома"));
+        nameBox.setMaxLength(32);
+        addRenderableWidget(nameBox);
+        addRenderableWidget(Button.builder(Component.literal("+Дом"), b -> addName("addhome")).bounds(125, by, 44, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("+Варп"), b -> addName("addwarp")).bounds(172, by, 48, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("−Дом"), b -> addName("delhome")).bounds(223, by, 44, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("−Варп"), b -> addName("delwarp")).bounds(270, by, 48, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Забыть регионы"), b -> send("forget", "")).bounds(322, by, 100, 20).build());
+        // ---- настройки бота удалённо ----
+        int sy = this.height - 74;
+        addRenderableWidget(Button.builder(Component.literal("Пауза"), b -> send("pause", "")).bounds(10, sy, 60, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Характер"), b -> cfg("character=" + next(CHARS, s(status, "character")))).bounds(74, sy, 66, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Речь"), b -> cfg("speak=" + next(SPEAK, s(status, "speak")))).bounds(144, sy, 50, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Мосты"), b -> cfg("scaffold=" + (status.has("scaffold") && status.get("scaffold").getAsBoolean() ? "0" : "1"))).bounds(198, sy, 50, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Туннели"), b -> cfg("tunnel=" + (status.has("tunnel") && status.get("tunnel").getAsBoolean() ? "0" : "1"))).bounds(252, sy, 58, 20).build());
         send("status", "");
+    }
+
+    private void addName(String cmd) {
+        if (nameBox.getValue().isBlank()) return;
+        send(cmd, nameBox.getValue().trim());
+        if (cmd.startsWith("add")) nameBox.setValue("");
+    }
+
+    private void cfg(String kv) {
+        send("cfg", kv);
     }
 
     @Override
@@ -129,7 +165,7 @@ public final class ControlScreen extends Screen {
         int dy = 12;
         if (o.has("error")) {
             g.drawString(this.font, "Связь: " + s(o, "error"), x, y, 0xFF8080);
-            g.drawString(this.font, "Окно бота должно быть запущено; токен в config/aifriend.json должен совпадать.", x, y + dy, 0xA0A0A0);
+            g.drawString(this.font, "Запусти второй клиент с модом — связь найдётся сама (через папку ~/.aifriend).", x, y + dy, 0xA0A0A0);
             return;
         }
         if (!o.has("active") || !o.get("active").getAsBoolean()) {
@@ -137,6 +173,9 @@ public final class ControlScreen extends Screen {
             return;
         }
         g.drawString(this.font, s(o, "name") + " — " + s(o, "persona"), x, y, 0xFFFFFF);
+        g.drawString(this.font, "Речь: " + s(o, "speak") + "   мосты: " + s(o, "scaffold") + "   туннели: " + s(o, "tunnel")
+                + (o.has("paused") && o.get("paused").getAsBoolean() ? "   ПАУЗА" : "")
+                + (o.has("yield") && o.get("yield").getAsBoolean() && !(o.has("paused") && o.get("paused").getAsBoolean()) ? "   (человек за рулём)" : ""), x, y + dy * 10, 0xA0A0FF);
         g.drawString(this.font, "Делает: " + s(o, "task") + "   (приказ: " + s(o, "order") + ")", x, y + dy, 0xE0E0E0);
         g.drawString(this.font, "HP " + s(o, "hp") + "   еда " + s(o, "food") + "   позиция " + s(o, "pos"), x, y + dy * 2, 0xE0E0E0);
         g.drawString(this.font, "Регион: " + s(o, "region") + (o.has("near") && o.get("near").getAsBoolean() ? "  (рядом чужой)" : ""), x, y + dy * 3, 0xE0E0E0);

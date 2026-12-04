@@ -29,8 +29,7 @@ public final class WoodTask implements Task {
     public double score(Bot b) {
         if (b.order != Order.WOOD) return 0;
         if (!b.region.canModify()) { // чужой регион: ничего не ломаем
-            b.finishOrder();
-            b.talker.say(b, "region_refuse", true, 1200);
+            b.talker.say(b, "region_refuse", true, 1200); // приказ не снимаем: выйдем из региона и продолжим
             return 0;
         }
         if (b.wantsCover() && !b.level.canSeeSky(b.p.blockPosition())) return 0;

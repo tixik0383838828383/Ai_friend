@@ -23,18 +23,32 @@ public final class LinkClient {
             return f;
         }
         return CompletableFuture.supplyAsync(() -> {
-            try (Socket s = new Socket()) {
-                s.connect(new InetSocketAddress("127.0.0.1", Config.get().linkPort), 400);
-                s.setSoTimeout(2500);
-                req.addProperty("token", Config.get().linkToken);
-                PrintWriter w = new PrintWriter(s.getOutputStream(), true, StandardCharsets.UTF_8);
-                w.println(req);
-                BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-                String line = r.readLine();
-                return line == null ? err("пустой ответ") : JsonParser.parseString(line).getAsJsonObject();
-            } catch (Exception e) {
-                return err("нет связи с окном бота (" + e.getClass().getSimpleName() + ")");
+            java.util.List<LinkRegistry.Entry> es = LinkRegistry.list();
+            if (es.isEmpty()) return err("бот не найден: запусти второй клиент с модом (папка ~/.aifriend пуста)");
+            JsonObject last = null;
+            for (LinkRegistry.Entry e : es) {
+                try (Socket s = new Socket()) {
+                    s.connect(new InetSocketAddress("127.0.0.1", e.port()), 400);
+                    s.setSoTimeout(2500);
+                    JsonObject r = new JsonObject();
+                    req.entrySet().forEach(k -> r.add(k.getKey(), k.getValue()));
+                    r.addProperty("token", e.token());
+                    PrintWriter w = new PrintWriter(s.getOutputStream(), true, StandardCharsets.UTF_8);
+                    w.println(r);
+                    BufferedReader rd = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                    String line = rd.readLine();
+                    if (line == null) continue;
+                    JsonObject res = JsonParser.parseString(line).getAsJsonObject();
+                    if (res.has("active") && !res.get("active").getAsBoolean() && es.size() > 1) {
+                        last = res;
+                        continue;
+                    }
+                    return res;
+                } catch (Exception ex) {
+                    e.file().delete(); // клиент закрыт — убираем устаревшую запись
+                }
             }
+            return last != null ? last : err("нет связи с окном бота");
         });
     }
 

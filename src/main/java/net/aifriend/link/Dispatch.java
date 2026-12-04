@@ -16,6 +16,15 @@ public final class Dispatch {
         String cmd = req.has("cmd") ? req.get("cmd").getAsString() : "status";
         Bot b = Bot.INSTANCE;
         JsonObject out = new JsonObject();
+        if (cmd.equals("cfg")) { // настройка бота из клиента хозяина
+            applyCfg(req.has("arg") ? req.get("arg").getAsString() : "");
+            if (!b.active) {
+                out.addProperty("active", false);
+                out.addProperty("name", Config.get().playerName);
+                return out;
+            }
+            return status(b);
+        }
         if (!b.active) {
             out.addProperty("active", false);
             out.addProperty("name", Config.get().playerName);
@@ -47,6 +56,18 @@ public final class Dispatch {
                 if (arg.equals("yes")) b.tp.confirmPayment(b);
                 else b.tp.cancelPayment();
             }
+            case "addhome" -> addName(b.profile.homes, arg, b);
+            case "addwarp" -> addName(b.profile.warps, arg, b);
+            case "delhome" -> {
+                b.profile.homes.remove(arg);
+                b.profile.touch();
+            }
+            case "delwarp" -> {
+                b.profile.warps.remove(arg);
+                b.profile.touch();
+            }
+            case "pause" -> b.paused = !b.paused;
+            case "forget" -> b.region.forgetAll(b);
             case "scan" -> {
                 b.p.connection.sendCommand(b.profile.cmds.get("warps"));
                 b.p.connection.sendCommand(b.profile.cmds.get("homes"));
@@ -57,6 +78,40 @@ public final class Dispatch {
         JsonObject s = status(b);
         if (reply != null) s.addProperty("reply", reply);
         return s;
+    }
+
+    private static void addName(java.util.List<String> list, String name, Bot b) {
+        String n = name.trim();
+        if (n.isEmpty() || n.contains(" ") || list.contains(n)) return;
+        list.add(n);
+        b.profile.touch();
+    }
+
+    /** arg: "ключ=значение;ключ=значение" — character, owner, role, speak, scaffold, tunnel, enabled. */
+    private static void applyCfg(String arg) {
+        Config c = Config.get();
+        for (String kv : arg.split(";")) {
+            int i = kv.indexOf('=');
+            if (i < 1) continue;
+            String k = kv.substring(0, i).trim();
+            String v = kv.substring(i + 1).trim();
+            switch (k) {
+                case "character" -> c.character = v;
+                case "owner" -> c.ownerName = v;
+                case "role" -> c.role = v;
+                case "speak" -> {
+                    c.speakMode = v;
+                    c.speakInChat = !v.equals("local");
+                }
+                case "scaffold" -> c.scaffold = v.equals("1");
+                case "tunnel" -> c.tunnel = v.equals("1");
+                case "enabled" -> c.enabled = v.equals("1");
+                case "name" -> c.playerName = v;
+                default -> {
+                }
+            }
+        }
+        Config.save();
     }
 
     private static String owner(Bot b) {
@@ -78,6 +133,13 @@ public final class Dispatch {
         o.addProperty("name", b.mc.getUser().getName());
         o.addProperty("persona", b.persona.title());
         o.addProperty("order", b.order.name());
+        o.addProperty("paused", b.paused);
+        o.addProperty("yield", b.yielding());
+        o.addProperty("character", Config.get().character);
+        o.addProperty("owner", Config.get().ownerName);
+        o.addProperty("speak", Config.get().speakMode);
+        o.addProperty("scaffold", Config.get().scaffold);
+        o.addProperty("tunnel", Config.get().tunnel);
         o.addProperty("task", b.taskName());
         o.addProperty("hp", (int) b.p.getHealth());
         o.addProperty("food", b.p.getFoodData().getFoodLevel());
