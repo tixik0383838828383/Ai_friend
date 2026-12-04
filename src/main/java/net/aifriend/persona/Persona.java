@@ -25,7 +25,7 @@ public record Persona(
 
     /** Оригинал: трусливый, болтливый, прячется от дождя и грозы. */
     public static final Persona BORYA = new Persona("borya", "Боря",
-            EnumSet.of(Fear.CREEPER, Fear.DARK, Fear.LIGHTNING, Fear.RAIN, Fear.FIRE),
+            EnumSet.of(Fear.CREEPER, Fear.DARK, Fear.LIGHTNING, Fear.RAIN, Fear.FIRE, Fear.WATER),
             0.6f, 2, 1.0, 7.0, false, 14, 2.6);
 
     /** Обычный игрок: смелый, немногословный, бьёт всё подряд. */

@@ -29,7 +29,7 @@ public final class FollowTask implements Task {
             boolean goalOld = w.goal() == null || w.goal().distSqr(o.blockPosition()) > 9;
             if ((!running || goalOld) && b.tick - lastPlan >= 20) {
                 lastPlan = b.tick;
-                w.goTo(b, o.blockPosition(), want);
+                w.goTo(b, o.blockPosition(), want, b.caps());
             }
             w.tick(b);
         } else {

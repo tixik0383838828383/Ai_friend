@@ -24,6 +24,14 @@ public final class Config {
     public boolean enabled = true;
     /** Писать реплики в настоящий чат сервера (иначе только у себя на экране). */
     public boolean speakInChat = false;
+    /** auto: бот только если ник клиента = playerName; bot: бот на этом клиенте всегда; owner: я хозяин, бот выключен. */
+    public String role = "auto";
+    /** Как бот говорит: local (только у себя на экране), chat (в общий чат), whisper (личкой хозяину). */
+    public String speakMode = "local";
+    /** Разрешить строить мосты и столбы из блоков, чтобы дойти до хозяина. */
+    public boolean scaffold = true;
+    /** Разрешить пробивать природные блоки (земля, камень, листва) на пути к хозяину. */
+    public boolean tunnel = true;
     /** Порт и ключ локального канала: основное окно -> окно бота (только 127.0.0.1). */
     public int linkPort = 25599;
     public String linkToken = "";
@@ -46,6 +54,8 @@ public final class Config {
                     if (c != null) instance = c;
                 }
             }
+            if (instance.speakMode == null || instance.speakMode.isBlank()) instance.speakMode = instance.speakInChat ? "chat" : "local";
+            if (instance.role == null || instance.role.isBlank()) instance.role = "auto";
             if (instance.linkToken == null || instance.linkToken.isBlank()) {
                 instance.linkToken = java.util.UUID.randomUUID().toString().replace("-", "");
                 save();

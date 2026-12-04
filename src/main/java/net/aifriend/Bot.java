@@ -88,6 +88,24 @@ public final class Bot {
 
     private Bot() {}
 
+    /** Возможности движения: плавает все, кроме боящихся воды; мосты/туннели — по настройкам и инвентарю. */
+    public net.aifriend.control.Pathfinder.Caps caps() {
+        Config c = Config.get();
+        net.aifriend.control.Pathfinder.Caps k = new net.aifriend.control.Pathfinder.Caps();
+        k.swim = !persona.fears().contains(Fear.WATER);
+        k.place = c.scaffold && p != null && Inv.buildCount(this) >= 4;
+        k.dig = c.tunnel && !region.inForeign();
+        k.protect = pos -> region.isProtectedBlock(this, pos);
+        return k;
+    }
+
+    public net.aifriend.control.Pathfinder.Caps capsBasic() {
+        net.aifriend.control.Pathfinder.Caps k = caps();
+        k.place = false;
+        k.dig = false;
+        return k;
+    }
+
     /** Новый приказ владельца: сбрасывает цепочку «сначала это, потом то». */
     public void setOrder(Order o) {
         order = o;
