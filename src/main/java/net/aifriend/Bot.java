@@ -439,11 +439,44 @@ public final class Bot {
         command(sender, text);
     }
 
+    /** Выбросить владельцу вещи по ключевому слову (дерево, камень, еда, всё). */
+    private void giveItems(String t) {
+        AbstractClientPlayer o = owner();
+        if (o == null || p.distanceTo(o) > 8) {
+            note("не могу отдать: владелец далеко");
+            return;
+        }
+        net.minecraft.world.entity.player.Inventory inv = p.getInventory();
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            net.minecraft.world.item.ItemStack s = inv.getItem(i);
+            if (s.isEmpty()) continue;
+            boolean ok = hasAny(t, "всё", "все ", "all")
+                    || (hasAny(t, "дерев", "брев", "wood", "log") && s.is(net.minecraft.tags.ItemTags.LOGS))
+                    || (hasAny(t, "камен", "булыж", "stone", "cobble") && (s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)))
+                    || (hasAny(t, "еду", "еда", "food") && Inv.isFood(s))
+                    || (hasAny(t, "уголь", "coal") && s.is(net.minecraft.world.item.Items.COAL))
+                    || (hasAny(t, "желез", "iron") && s.is(net.minecraft.world.item.Items.IRON_INGOT))
+                    || (hasAny(t, "алмаз", "diamond") && s.is(net.minecraft.world.item.Items.DIAMOND));
+            if (!ok) continue;
+            net.aifriend.control.Look.at(p, o.getEyePosition(), 90.0f);
+            mc.gameMode.handleInventoryMouseClick(p.inventoryMenu.containerId, Inv.menuSlot(i), 1,
+                    net.minecraft.world.inventory.ClickType.THROW, p);
+            n++;
+        }
+        note(n > 0 ? "отдал стаков: " + n : "нечего отдавать по запросу");
+        talker.say(this, n > 0 ? "follow_me" : "wood_help_no_trees", true);
+    }
+
     /** Приказ владельца словами (из чата или из окна управления). */
     public void command(String sender, String text) {
         if (!active || p == null || level == null) return;
         if (Orders.handle(this, sender, text)) return;
         String t = text.toLowerCase(Locale.ROOT);
+        if (hasAny(t, "дай ", "отдай", "выброси", "give me", "drop")) {
+            giveItems(t);
+            return;
+        }
         if (t.contains("стой") || t.contains("жди") || t.contains("stay") || t.contains("wait")) {
             setOrder(Order.STAY);
         } else if (t.contains("дерев") || t.contains("дров") || t.contains("wood") || t.contains("logs")) {
