@@ -133,6 +133,9 @@ public final class Dispatch {
         o.addProperty("name", b.mc.getUser().getName());
         o.addProperty("persona", b.persona.title());
         o.addProperty("order", b.order.name());
+        JsonArray nts = new JsonArray();
+        b.notes.forEach(nts::add);
+        o.add("notes", nts);
         o.addProperty("paused", b.paused);
         o.addProperty("yield", b.yielding());
         o.addProperty("character", Config.get().character);

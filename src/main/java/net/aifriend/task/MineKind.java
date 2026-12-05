@@ -25,6 +25,20 @@ public enum MineKind {
         this.match = match;
     }
 
+    /** Примерная высота, где руды больше всего. */
+    public int idealY() {
+        return switch (this) {
+            case COAL -> 45;
+            case IRON -> 16;
+            case COPPER -> 40;
+            case GOLD -> -16;
+            case DIAMOND, REDSTONE -> -54;
+            case LAPIS -> 0;
+            case EMERALD -> 100;
+            default -> 60;
+        };
+    }
+
     public boolean matches(BlockState s) {
         return match.test(s);
     }

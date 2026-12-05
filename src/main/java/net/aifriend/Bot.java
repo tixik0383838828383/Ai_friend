@@ -112,6 +112,7 @@ public final class Bot {
         resume.clear();
         toolsTried = false;
         gatherTried = false;
+        queuedKind = null;
     }
 
     /** Поставить приказ now, а после него — then (например, сначала инструменты, потом добыча). */
@@ -123,7 +124,24 @@ public final class Bot {
     /** Приказ выполнен: вернуться к отложенному или идти за владельцем. */
     public void finishOrder() {
         order = resume.isEmpty() ? Order.FOLLOW : resume.pop();
+        if (order == Order.MINE && queuedKind != null) { // вернулись к отложенной добыче (после камня и инструментов)
+            mineKind = queuedKind;
+            mineCount = queuedCount;
+            queuedKind = null;
+        }
     }
+
+    /** Последние заметки «почему так» — показываются в окне управления. */
+    public final Deque<String> notes = new ArrayDeque<>();
+
+    public void note(String s) {
+        notes.addLast(s);
+        while (notes.size() > 5) notes.removeFirst();
+        AiFriendClient.LOG.info("[заметка] {}", s);
+    }
+
+    public MineKind queuedKind;
+    public int queuedCount;
 
     // ---------- условия запуска ----------
 

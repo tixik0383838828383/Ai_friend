@@ -37,8 +37,9 @@ public final class LinkServer {
             }
             if (s == null) throw new java.io.IOException("нет свободного порта");
             socket = s;
+            final ServerSocket fs = s;
             LinkRegistry.publish(s.getLocalPort(), Minecraft.getInstance().getUser().getName());
-            Thread t = new Thread(() -> accept(s), "aifriend-link");
+            Thread t = new Thread(() -> accept(fs), "aifriend-link");
             t.setDaemon(true);
             t.start();
             AiFriendClient.LOG.info("Канал управления: 127.0.0.1:{}", s.getLocalPort());

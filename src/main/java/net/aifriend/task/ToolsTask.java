@@ -137,6 +137,13 @@ public final class ToolsTask implements Task {
             plan = Crafter.plan(b, s -> s.is(target), 1);
         }
         if (plan == null) {
+            if (!b.gatherTried && Inv.countLogs(b.p) == 0) { // нет дерева — сначала добудем, потом вернёмся
+                b.gatherTried = true;
+                b.woodTarget = 8;
+                b.chain(Order.WOOD, Order.TOOLS);
+                b.talker.say(b, "wood_help_start", true);
+                return;
+            }
             done(b, false, "ab_tools_fail"); // нечего крафтить: нет брёвен/материала
             return;
         }

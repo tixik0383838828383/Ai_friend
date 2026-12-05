@@ -190,6 +190,10 @@ public final class ControlScreen extends Screen {
         }
         if (!lastReply.isEmpty()) g.drawString(this.font, "› " + lastReply, x, y + dy * 9, 0xFFD060);
         int ly = y + dy * 11;
+        for (String n : list(o, "notes")) {
+            g.drawString(this.font, "· " + n, x, ly, 0xFFB070);
+            ly += dy;
+        }
         g.drawString(this.font, "Что бот говорил:", x, ly, 0x808080);
         for (String line : list(o, "log")) {
             ly += dy;

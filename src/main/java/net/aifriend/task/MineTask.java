@@ -25,7 +25,9 @@ import net.minecraft.world.phys.Vec3;
  * сначала пробивает его (так получается туннель к руде). Не трогает чужие регионы, лаву, воду и сыпучие блоки над головой.
  */
 public final class MineTask implements Task {
-    private enum Phase { FIND, GO, DIG, COLLECT }
+    private enum Phase { FIND, GO, DIG, COLLECT, EXPLORE }
+    private int explored;
+    private BlockPos exploreGoal;
 
     private Phase phase = Phase.FIND;
     private BlockPos target;
@@ -49,6 +51,7 @@ public final class MineTask implements Task {
         phase = Phase.FIND;
         target = null;
         broken = 0;
+        explored = 0;
         b.talker.say(b, "ab_mine_start", true, 100, Map.of());
     }
 
@@ -87,6 +90,34 @@ public final class MineTask implements Task {
             case GO -> go(b);
             case DIG -> dig(b);
             case COLLECT -> collect(b);
+            case EXPLORE -> explore(b);
+        }
+    }
+
+    private static boolean hasAnyPickaxe(Bot b) {
+        for (int i = 0; i < 36; i++) {
+            if (b.p.getInventory().getItem(i).is(net.minecraft.tags.ItemTags.PICKAXES)) return true;
+        }
+        return false;
+    }
+
+    private void explore(Bot b) {
+        if (exploreGoal == null) {
+            set(b, Phase.FIND);
+            return;
+        }
+        // по дороге смотрим, не появилась ли цель
+        if (b.tick % 20 == 0) {
+            lastScan = -100;
+            Phase before = phase;
+            find(b);
+            if (phase != before) return;
+            phase = Phase.EXPLORE;
+        }
+        Walker.State st = b.walker.tick(b);
+        if (st == Walker.State.ARRIVED || st == Walker.State.FAILED) {
+            if (st == Walker.State.FAILED) b.note("вылазка: " + b.walker.failWhy);
+            set(b, Phase.FIND);
         }
     }
 
@@ -122,7 +153,20 @@ public final class MineTask implements Task {
             }
         }
         if (best == null) {
+            if (explored < 8 && b.region.canModify()) { // рядом нет — идём искать (ниже/дальше), туннелями если надо
+                explored++;
+                double ang = explored * 2.4 + (b.p.getId() % 7);
+                int dy = b.mineKind == MineKind.STONE ? 0 : (b.p.blockPosition().getY() > b.mineKind.idealY() + 4 ? -10 : 0);
+                BlockPos g = b.p.blockPosition().offset((int) (Math.cos(ang) * 14), dy, (int) (Math.sin(ang) * 14));
+                int minY = b.level.getMinBuildHeight() + 6;
+                exploreGoal = new BlockPos(g.getX(), Math.max(minY, g.getY()), g.getZ());
+                b.walker.goTo(b, exploreGoal, 2.5, b.caps());
+                set(b, Phase.EXPLORE);
+                b.walker.goTo(b, exploreGoal, 2.5, b.caps());
+                return;
+            }
             b.talker.say(b, "ab_mine_none", true, 100, Map.of());
+            b.note("не нашёл " + b.mineKind + " в радиусе поиска после " + explored + " вылазок");
             b.finishOrder();
             return;
         }
@@ -131,16 +175,33 @@ public final class MineTask implements Task {
             if (!b.toolsTried) { // сначала сделаем инструмент, потом вернёмся к добыче
                 b.toolsTried = true;
                 b.chain(Order.TOOLS, Order.MINE);
+                b.note("нужна кирка получше — делаю инструменты");
+            } else if (!b.gatherTried && b.mineKind != MineKind.STONE && hasAnyPickaxe(b)) {
+                // есть только деревянная кирка: сначала булыжник, из него — каменная кирка, потом руда
+                b.gatherTried = true;
+                b.queuedKind = b.mineKind;
+                b.queuedCount = b.mineCount;
+                b.mineKind = MineKind.STONE;
+                b.mineCount = 12;
+                b.resume.push(Order.MINE);
+                b.resume.push(Order.TOOLS);
+                b.note("копаю булыжник на каменную кирку, потом " + b.queuedKind);
+                b.finishOrder();
+                b.order = Order.MINE;
+                b.mineKind = MineKind.STONE;
+                b.mineCount = 12;
+                start(b);
             } else {
                 b.talker.say(b, "ab_mine_notool", true, 100, Map.of());
+                b.note("не хватает инструмента для " + b.mineKind);
                 b.finishOrder();
             }
             return;
         }
         target = best;
-        b.walker.goTo(b, target, 4.0);
+        b.walker.goTo(b, target, 4.0, b.caps());
         set(b, Phase.GO);
-        b.walker.goTo(b, target, 4.0);
+        b.walker.goTo(b, target, 4.0, b.caps());
     }
 
     private void go(Bot b) {
@@ -151,6 +212,7 @@ public final class MineTask implements Task {
         Walker.State st = b.walker.tick(b);
         if (st == Walker.State.ARRIVED) set(b, Phase.DIG);
         else if (st == Walker.State.FAILED) {
+            b.note("не дойти до " + target.toShortString() + ": " + b.walker.failWhy);
             bad.put(target.asLong(), b.tick + 3000);
             set(b, Phase.FIND);
         }
@@ -182,7 +244,7 @@ public final class MineTask implements Task {
         Vec3 center = Vec3.atCenterOf(target);
         if (eye.distanceTo(center) > 4.6) { // отошли — подойти снова
             set(b, Phase.GO);
-            b.walker.goTo(b, target, 4.0);
+            b.walker.goTo(b, target, 4.0, b.caps());
             return;
         }
         BlockHitResult hit = b.level.clip(new ClipContext(eye, center, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, b.p));
